@@ -472,3 +472,40 @@ div.export-load-anim .dash-loading-spinner {
   border: none !important;
   box-shadow: var(--md-elev-1);
 }
+
+/* ---------- CSV Upload Dropzone & Import Stats ---------- */
+.md-upload-zone {
+  border: 2px dashed var(--md-outline);
+  border-radius: var(--md-radius-md);
+  background-color: var(--md-surface-variant);
+  padding: 28px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--md-transition), background-color var(--md-transition);
+}
+
+.md-upload-zone:hover {
+  border-color: var(--md-primary);
+  background-color: var(--md-primary-container);
+}
+
+.md-import-stat {
+  background: var(--md-surface-variant);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-radius-sm);
+  padding: 12px;
+  text-align: center;
+}
+
+.md-import-stat-num {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.md-import-stat-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--md-on-surface-variant);
+}

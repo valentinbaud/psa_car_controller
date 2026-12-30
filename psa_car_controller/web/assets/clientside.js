@@ -258,8 +258,11 @@ function sortMultipleTable (sortParams, data, tables) {
 
 function getLastPosition (trips) {
   const lastPos = {}
-  if (Array.isArray(trips) && trips.length > 0) {
-    const lastTrip = trips.reduce(function (prev, current) {
+  const tripsWithPos = Array.isArray(trips)
+    ? trips.filter(t => t.positions && Array.isArray(t.positions.lat) && t.positions.lat.length > 0)
+    : []
+  if (tripsWithPos.length > 0) {
+    const lastTrip = tripsWithPos.reduce(function (prev, current) {
       return (prev.start_at > current.start_at) ? prev : current
     })
     console.log('lastTrip:', lastTrip)

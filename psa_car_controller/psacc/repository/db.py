@@ -122,6 +122,24 @@ class Database:
                         level INTEGER, UNIQUE(start_at, VIN, level));""")
         conn.execute("""CREATE TABLE IF NOT EXISTS
                         battery_soh(date DATETIME, VIN TEXT, level FLOAT, UNIQUE(VIN, level));""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS imported_trips (
+                        start_at DATETIME,
+                        end_at DATETIME,
+                        VIN TEXT,
+                        distance REAL,
+                        duration REAL,
+                        mileage REAL,
+                        consumption_fuel_km REAL,
+                        consumption_fuel REAL,
+                        start_address TEXT,
+                        end_address TEXT,
+                        PRIMARY KEY (VIN, start_at));""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS trip_fuel_reconciliation (
+                        VIN TEXT,
+                        start_at DATETIME,
+                        consumption_fuel_km REAL,
+                        consumption_fuel REAL,
+                        PRIMARY KEY (VIN, start_at));""")
         table_to_update = [["position", NEW_POSITION_COLUMNS],
                            ["battery", NEW_BATTERY_COLUMNS],
                            ["battery_curve", NEW_BATTERY_CURVE_COLUMNS]]
@@ -421,5 +439,60 @@ class Database:
         except sqlite3.IntegrityError:
             logger.warning("Ignore charge with invalid date: start_at=%s stop_at=%s vin=%s",
                            charge.start_at, charge.stop_at, charge.vin)
+        finally:
+            conn.close()
+
+    @staticmethod
+    def get_imported_trips(vin: str):
+        conn = Database.get_db()
+        return conn.execute(
+            "SELECT * FROM imported_trips WHERE VIN=? ORDER BY start_at ASC",
+            (vin,)
+        ).fetchall()
+
+    # pylint: disable=too-many-arguments,too-many-positional-arguments
+    @staticmethod
+    def save_imported_trip(vin: str, start_at: datetime, end_at: datetime, distance: float,
+                           duration: float, mileage: float, consumption_fuel_km: float,
+                           consumption_fuel: float, start_address: str = "", end_address: str = "") -> bool:
+        conn = Database.get_db()
+        try:
+            cur = conn.execute(
+                """INSERT OR IGNORE INTO imported_trips
+                   (start_at, end_at, VIN, distance, duration, mileage,
+                    consumption_fuel_km, consumption_fuel, start_address, end_address)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (start_at, end_at, vin, distance, duration, mileage,
+                 consumption_fuel_km, consumption_fuel, start_address, end_address)
+            )
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
+
+    @staticmethod
+    def get_fuel_reconciliations(vin: str) -> dict:
+        conn = Database.get_db()
+        rows = conn.execute(
+            "SELECT start_at, consumption_fuel_km, consumption_fuel FROM trip_fuel_reconciliation WHERE VIN=?",
+            (vin,)
+        ).fetchall()
+        return {
+            row["start_at"]: (row["consumption_fuel_km"], row["consumption_fuel"])
+            for row in rows
+        }
+
+    @staticmethod
+    def save_fuel_reconciliation(vin: str, start_at: datetime,
+                                 consumption_fuel_km: float, consumption_fuel: float):
+        conn = Database.get_db()
+        try:
+            conn.execute(
+                """INSERT OR REPLACE INTO trip_fuel_reconciliation
+                   (VIN, start_at, consumption_fuel_km, consumption_fuel)
+                   VALUES (?, ?, ?, ?)""",
+                (vin, start_at, consumption_fuel_km, consumption_fuel)
+            )
+            conn.commit()
         finally:
             conn.close()

@@ -1,10 +1,11 @@
+import base64
 from datetime import datetime
 from threading import Lock
 from typing import List
 from urllib.parse import parse_qs, urlparse
 
 import dash_bootstrap_components as dbc
-from dash import dcc, html
+from dash import callback_context, dcc, html
 from dash.dependencies import Output, Input, State
 from dash.exceptions import PreventUpdate
 import time
@@ -12,6 +13,7 @@ import time
 from psa_car_controller.common import utils
 from psa_car_controller.common.mylogger import CustomLogger
 from psa_car_controller.psacc.application.car_controller import PSACarController
+from psa_car_controller.psacc.application.csv_trip_importer import import_peugeot_csv
 from psa_car_controller.psacc.model.car import Cars, Car
 from psa_car_controller.psacc.model.charge import Charge
 
@@ -199,6 +201,107 @@ def create_callback():  # noqa: MC0001
             [Input("export-battery-table", "n_clicks")]
         )
 
+        @dash_app.callback(Output("import-trips-modal", "is_open"),
+                           [Input("open-import-trips-modal", "n_clicks"),
+                            Input("import-trips-modal-close", "n_clicks")],
+                           [State("import-trips-modal", "is_open")],
+                           prevent_initial_call=True)
+        def toggle_import_modal(open_clicks, close_clicks, is_open):  # pylint: disable=unused-argument
+            ctx = callback_context
+            if not ctx.triggered:
+                raise PreventUpdate
+            trigger_id = ctx.triggered[0]["prop_id"].split(".")[0]
+            if trigger_id == "open-import-trips-modal":
+                return True
+            return False
+
+        @dash_app.callback(Output("import-trips-status", "children"),
+                           [Input("upload-peugeot-csv", "contents")],
+                           [State("upload-peugeot-csv", "filename")],
+                           prevent_initial_call=True)
+        def handle_peugeot_csv_upload(contents, filename):
+            if not contents:
+                raise PreventUpdate
+            if not APP.is_good or not APP.myp.vehicles_list:
+                return dbc.Alert("No vehicle configured yet.", color="danger")
+            try:
+                _, content_string = contents.split(",", 1)
+                raw_bytes = base64.b64decode(content_string)
+                try:
+                    csv_text = raw_bytes.decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    csv_text = raw_bytes.decode("latin-1")
+
+                report = import_peugeot_csv(csv_text, get_default_car())
+                if report["imported"] > 0 or report["reconciled"] > 0:
+                    update_trips()
+
+                stat_cards = dbc.Row([
+                    dbc.Col(html.Div([
+                        html.Div(str(report["imported"]), className="md-import-stat-num text-primary"),
+                        html.Div("Imported", className="md-import-stat-label")
+                    ], className="md-import-stat"), xs=6, md=3, className="mb-2"),
+                    dbc.Col(html.Div([
+                        html.Div(str(report["reconciled"]), className="md-import-stat-num text-success"),
+                        html.Div("Reconciled", className="md-import-stat-label")
+                    ], className="md-import-stat"), xs=6, md=3, className="mb-2"),
+                    dbc.Col(html.Div([
+                        html.Div(str(report["skipped"]), className="md-import-stat-num text-secondary"),
+                        html.Div("Already present", className="md-import-stat-label")
+                    ], className="md-import-stat"), xs=6, md=3, className="mb-2"),
+                    dbc.Col(html.Div([
+                        html.Div(str(report["ignored"]), className="md-import-stat-num text-muted"),
+                        html.Div("Ignored (0 km)", className="md-import-stat-label")
+                    ], className="md-import-stat"), xs=6, md=3, className="mb-2"),
+                ], className="mt-3")
+
+                children = [
+                    dbc.Alert(
+                        f"Processed {filename or 'CSV'} ({report['total_rows']} rows).",
+                        color="success" if not report["errors"] else "warning",
+                        className="mt-3 mb-2"
+                    ),
+                    stat_cards,
+                ]
+
+                if report["imported_samples"]:
+                    sample_items = [
+                        html.Li(
+                            f"{s['date']} — {s['distance']:.0f} km (odometer {s['mileage']:.0f} km, "
+                            f"{s['fuel_km']:.1f} L/100km)"
+                            + (f" — {s['route']}" if s["route"] else ""),
+                            className="small text-muted"
+                        )
+                        for s in report["imported_samples"]
+                    ]
+                    children.append(html.Div([
+                        html.Div("Sample imported trips:", className="fw-medium small mt-3 mb-1"),
+                        html.Ul(sample_items, className="mb-2")
+                    ]))
+
+                if report["errors"]:
+                    children.append(dbc.Alert(
+                        [html.Div("Some rows could not be parsed:", className="fw-medium"),
+                         html.Ul([html.Li(err, className="small") for err in report["errors"]], className="mb-0")],
+                        color="warning", className="mt-2"
+                    ))
+
+                if report["imported"] > 0 or report["reconciled"] > 0:
+                    children.append(html.Div(
+                        dbc.Button(
+                            [html.I(className="bi bi-arrow-clockwise me-2"), "Reload dashboard"],
+                            color="primary",
+                            external_link=True,
+                            href=dash_app.get_relative_path("/"),
+                            className="mt-3"
+                        ),
+                        className="text-end"
+                    ))
+                return html.Div(children)
+            except Exception as exc:  # pylint: disable=broad-except
+                logger.exception("Failed to import Peugeot CSV:")
+                return dbc.Alert(f"Import failed: {exc}", color="danger", className="mt-3")
+
         CALLBACK_CREATED = True
 
 
@@ -354,6 +457,13 @@ def serve_layout():
                                             type="circle",
                                             parent_className="export-load-anim"
                                         ),
+                                        dbc.Button([html.I(className="bi bi-upload me-2"), "Import Peugeot CSV"],
+                                                   id="open-import-trips-modal",
+                                                   n_clicks=0,
+                                                   size="sm",
+                                                   color="light",
+                                                   className="mb-3 md-tonal-btn"
+                                                   ),
                                         dbc.Button([html.I(className="bi bi-download me-2"), "Export trips data"],
                                                    id="export-trips-table",
                                                    n_clicks=0,
@@ -366,6 +476,41 @@ def serve_layout():
                                 ),
                                 html.Div(id="tab_trips_fig", children=figures.table_fig),
                             ], className="md-surface-card"),
+                                dbc.Modal(
+                                [
+                                    dbc.ModalHeader("Import missing trips from MyPeugeot CSV"),
+                                    dbc.ModalBody([
+                                        html.P(
+                                            "Upload your MyPeugeot trip export (.csv). Missing trips will be added "
+                                            "and existing trips will have their fuel consumption reconciled without "
+                                            "creating duplicates.",
+                                            className="text-muted small mb-3"
+                                        ),
+                                        dcc.Upload(
+                                            id="upload-peugeot-csv",
+                                            accept=".csv",
+                                            multiple=False,
+                                            children=html.Div([
+                                                html.I(className="bi bi-cloud-arrow-up fs-2 text-primary d-block mb-2"),
+                                                html.Span("Drag and drop your Peugeot CSV file here, or "),
+                                                html.A("browse", className="fw-medium text-primary")
+                                            ], className="md-upload-zone")
+                                        ),
+                                        dcc.Loading(
+                                            id="loading-import-trips",
+                                            type="circle",
+                                            children=html.Div(id="import-trips-status")
+                                        ),
+                                    ]),
+                                    dbc.ModalFooter(
+                                        dbc.Button("Close",
+                                                   id="import-trips-modal-close",
+                                                   className="ms-auto md-tonal-btn")
+                                    ),
+                                ],
+                                id="import-trips-modal",
+                                size="lg",
+                            ),
                                 dbc.Modal(
                                 [
                                     dbc.ModalHeader("Altitude"),

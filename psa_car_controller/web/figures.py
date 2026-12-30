@@ -317,6 +317,8 @@ def get_altitude_fig(trip: Trip):
     conn = Database.get_db()
     res = list(map(list, conn.execute("SELECT mileage, altitude FROM position WHERE Timestamp>=? and Timestamp<=?;",
                                       (trip.start_at, trip.end_at)).fetchall()))
+    if not res:
+        return dbc.Alert("No altitude profile available for this trip (imported from CSV).", color="info")
     start_mileage = res[0][0]
     for line in res:
         line[0] = line[0] - start_mileage

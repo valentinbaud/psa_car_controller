@@ -50,23 +50,26 @@ class Trips(list):
         return speed_average
 
     @staticmethod
-    def get_trips(vehicles_list: Cars) -> Dict[str, "Trips"]:  # noqa: MC0001
+    def get_trips(vehicles_list: Cars, include_imported: bool = True) -> Dict[str, "Trips"]:  # noqa: MC0001
         # pylint: disable=too-many-locals,too-many-statements,too-many-nested-blocks,too-many-branches
         conn = Database.get_db()
         vehicles = conn.execute("SELECT DISTINCT vin FROM position;").fetchall()
+        vins = {row[0] for row in vehicles}
+        if include_imported:
+            for car in vehicles_list:
+                vins.add(car.vin)
         trips_by_vin = {}
-        for vin in vehicles:
+        for vin in vins:
             trips = Trips()
-            vin = vin[0]
             res = conn.execute(
                 'SELECT Timestamp, VIN, longitude, latitude, mileage, level, moving, temperature, '
                 'level_fuel, altitude FROM position WHERE VIN=? '
                 'AND mileage IS NOT NULL AND Timestamp IS NOT NULL ORDER BY Timestamp', (vin,)).fetchall()
+            car = vehicles_list.get_car_by_vin(vin)
+            if car is None:
+                logger.warning("Car with vin %s not found in vehicles list", vin)
+                continue
             if len(res) > 1:
-                car = vehicles_list.get_car_by_vin(vin)
-                if car is None:
-                    logger.warning("Car with vin %s not found in vehicles list", vin)
-                    continue
                 trip_parser = TripParser(car)
                 start = res[0]
                 end = res[1]
@@ -137,5 +140,30 @@ class Trips(list):
                         else:
                             trip.add_points(end["latitude"], end["longitude"])
                     end = next_point
+            if include_imported:
+                reconciliations = Database.get_fuel_reconciliations(vin)
+                for live_trip in trips:
+                    if live_trip.start_at in reconciliations:
+                        rec_fuel_km, rec_fuel = reconciliations[live_trip.start_at]
+                        live_trip.consumption_fuel_km = rec_fuel_km
+                        live_trip.consumption_fuel = rec_fuel
+                imported_rows = Database.get_imported_trips(vin)
+                for imp in imported_rows:
+                    imp_trip = Trip()
+                    imp_trip.car = car
+                    imp_trip.start_at = imp["start_at"]
+                    imp_trip.end_at = imp["end_at"]
+                    imp_trip.distance = imp["distance"]
+                    imp_trip.duration = imp["duration"]
+                    imp_trip.mileage = imp["mileage"]
+                    imp_trip.speed_average = Trips.get_speed_average(imp_trip.distance, imp_trip.duration)
+                    imp_trip.consumption_fuel_km = imp["consumption_fuel_km"] or 0
+                    imp_trip.consumption_fuel = imp["consumption_fuel"] or 0
+                    trips.check_and_append(imp_trip)
+                if imported_rows:
+                    trips.sort(key=lambda t: t.start_at)
+                    for idx, t in enumerate(trips, start=1):
+                        t.id = idx
+            if len(trips) > 0:
                 trips_by_vin[vin] = trips
         return trips_by_vin
