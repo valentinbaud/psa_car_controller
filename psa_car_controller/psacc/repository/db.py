@@ -313,7 +313,7 @@ class Database:
                 if conn.execute("SELECT Timestamp from position where Timestamp=?", (date,)).fetchone() is None:
                     if temp is None:
                         temp = get_temp(latitude, longitude, weather_api)
-                    if level_fuel and level_fuel == 0:  # fix fuel level not provided when car is off
+                    if level_fuel == 0:  # fix fuel level not provided when car is off
                         try:
                             level_fuel = conn.execute(
                                 "SELECT level_fuel FROM position WHERE level_fuel>0 AND VIN=? ORDER BY Timestamp DESC "

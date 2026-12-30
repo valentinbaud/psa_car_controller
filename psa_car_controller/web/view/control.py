@@ -37,22 +37,37 @@ def get_control_tabs(config):
         el = []
         buttons_row = []
         if car.status is not None:
-            cards = OrderedDict({"Battery SOC": {"text": [card_value_div("battery_value", "%",
-                                                                         value=convert_value_to_str(
-                                                                             car.status.get_energy('Electric').level))],
-                                                 "src": dash_app.get_asset_url("images/battery-charge.svg")},
-                                 "Mileage": {"text": [card_value_div("mileage_value", "km",
-                                                                     value=convert_value_to_str(
-                                                                         car.status.timed_odometer.mileage))],
-                                             "src": dash_app.get_asset_url("images/mileage.svg")}
-                                 })
+            cards = OrderedDict()
+            if car.has_battery():
+                elec_energy = car.status.get_energy('Electric')
+                elec_rows = [card_value_div("battery_value", "%", value=convert_value_to_str(elec_energy.level))]
+                if getattr(elec_energy, "autonomy", None) is not None:
+                    elec_rows.append(card_value_div("battery_autonomy_value", "km",
+                                                    value=convert_value_to_str(elec_energy.autonomy)))
+                cards["Battery SOC"] = {
+                    "text": elec_rows,
+                    "src": dash_app.get_asset_url("images/battery-charge.svg")
+                }
+            if car.has_fuel():
+                fuel_energy = car.status.get_energy('Fuel')
+                fuel_rows = [card_value_div("fuel_value", "%", value=convert_value_to_str(fuel_energy.level))]
+                if getattr(fuel_energy, "autonomy", None) is not None:
+                    fuel_rows.append(card_value_div("fuel_autonomy_value", "km",
+                                                    value=convert_value_to_str(fuel_energy.autonomy)))
+                cards["Fuel Level"] = {
+                    "text": fuel_rows,
+                    "src": dash_app.get_asset_url("images/fuel.svg")
+                }
             soh = Database.get_last_soh_by_vin(car.vin)
             if soh:
                 cards["Battery SOH"] = {"text": [card_value_div("battery_soh_value", "%",
                                                                 value=convert_value_to_str(
                                                                     soh))],
                                         "src": dash_app.get_asset_url("images/battery-soh.svg")}
-                cards.move_to_end("Mileage")
+            cards["Mileage"] = {"text": [card_value_div("mileage_value", "km",
+                                                        value=convert_value_to_str(
+                                                            car.status.timed_odometer.mileage))],
+                                "src": dash_app.get_asset_url("images/mileage.svg")}
             el.append(dbc.Container(dbc.Row(children=create_card(cards)), fluid=True, className="px-0"))
             if config.remote_control:
                 try:

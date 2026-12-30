@@ -63,6 +63,7 @@ class Trip:
             raise ValueError("Distance not set")
         if consumption < 0:
             logger.debugv("trip has negative fuel consumption")
+            consumption = 0
         self.consumption_fuel = round(consumption * self.car.fuel_capacity / 100, 2)  # L
         self.consumption_fuel_km = round(100 * self.consumption_fuel / self.distance, 2)  # L/100 km
         return self.consumption_fuel_km
@@ -87,6 +88,7 @@ class Trip:
 
         if self.car.has_fuel():
             res["consumption_fuel_km"] = self.consumption_fuel_km
+            res["consumption_fuel"] = self.consumption_fuel
 
         return res
 

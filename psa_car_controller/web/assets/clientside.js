@@ -190,6 +190,22 @@ function updateCardsValue (data) {
     const totalDistance = Math.abs(data.trips[data.trips.length - 1].mileage - data.trips[0].mileage)
     res.avg_consum_kw = Avg.getAverageFromKey(data.trips, 'consumption_km')
     res.elec_consum_kw = totalDistance * res.avg_consum_kw / 100
+    let totalFuel = 0
+    let totalTripDist = 0
+    let evDist = 0
+    data.trips.forEach(function (trip) {
+      const dist = typeof trip.distance === 'number' ? trip.distance : 0
+      const fuel = typeof trip.consumption_fuel === 'number' ? trip.consumption_fuel : 0
+      totalTripDist += dist
+      totalFuel += fuel
+      if (fuel === 0 && (typeof trip.consumption_fuel_km !== 'number' || trip.consumption_fuel_km === 0)) {
+        evDist += dist
+      }
+    })
+    res.fuel_consum_l = totalFuel
+    res.total_distance = totalTripDist
+    res.avg_fuel_consum_km = totalTripDist > 0 ? (totalFuel * 100 / totalTripDist) : Avg.getAverageFromKey(data.trips, 'consumption_fuel_km')
+    res.ev_ratio = totalTripDist > 0 ? (evDist * 100 / totalTripDist) : 0
   }
   if (data.trips.length > 0 && data.chargings.length > 0) {
     res.avg_emission_km = res.avg_emission_kw * res.avg_consum_kw / 100

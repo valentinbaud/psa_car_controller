@@ -65,11 +65,20 @@ def add_header(el):
         className="md-icon-btn",
         title="Settings"
     )
+    car_badge = None
+    if APP.is_good and APP.myp.vehicles_list:
+        car_label = get_default_car().label
+        if car_label:
+            car_badge = html.Span(car_label, className="badge rounded-pill ms-2",
+                                  style={"backgroundColor": "var(--md-primary-container)",
+                                         "color": "var(--md-on-primary-container)",
+                                         "fontWeight": "500", "fontSize": "0.78rem"})
     return dbc.Row([
         dbc.Col(
             dcc.Link(
                 [html.Span(html.I(className="bi bi-ev-front-fill"), className="md-brand-icon"),
-                 html.H1('My Car Info', className="md-brand-title")],
+                 html.H1('My Car Info', className="md-brand-title"),
+                 car_badge],
                 href=dash_app.get_relative_path("/"),
                 className="md-brand-link"
             ),
@@ -272,24 +281,43 @@ def serve_layout():
             )
             figures.CURRENCY = APP.config.General.currency
             figures.EXPORT_FORMAT = APP.config.General.export_format
+            car = get_default_car()
             summary_tab = [
                 dbc.Container(dbc.Row(id="summary-cards",
-                                      children=create_card(figures.get_summary_cards())), fluid=True, className="px-0"),
-                html.Div(
-                    fig_filter.add_graph(dcc.Graph(id="consumption_fig"), "start_at", ["consumption_km"],
-                                         figures.consumption_fig),
-                    className="md-surface-card"
-                ),
-                html.Div(
-                    fig_filter.add_graph(dcc.Graph(id="consumption_fig_by_speed"), "speed_average",
-                                         ["consumption_km"] * 2, figures.consumption_fig_by_speed),
-                    className="md-surface-card"
-                ),
-                html.Div(
-                    fig_filter.add_graph(dcc.Graph(id="consumption_graph_by_temp"), "consumption_by_temp",
-                                         ["consumption_km"] * 2, figures.consumption_fig_by_temp),
-                    className="md-surface-card"
-                )]
+                                      children=create_card(figures.get_summary_cards(car))),
+                              fluid=True, className="px-0")
+            ]
+            if car.has_battery():
+                summary_tab.extend([
+                    html.Div(
+                        fig_filter.add_graph(dcc.Graph(id="consumption_fig"), "start_at", ["consumption_km"],
+                                             figures.consumption_fig),
+                        className="md-surface-card"
+                    ),
+                    html.Div(
+                        fig_filter.add_graph(dcc.Graph(id="consumption_fig_by_speed"), "speed_average",
+                                             ["consumption_km"] * 2, figures.consumption_fig_by_speed),
+                        className="md-surface-card"
+                    ),
+                    html.Div(
+                        fig_filter.add_graph(dcc.Graph(id="consumption_graph_by_temp"), "consumption_by_temp",
+                                             ["consumption_km"] * 2, figures.consumption_fig_by_temp),
+                        className="md-surface-card"
+                    )
+                ])
+            if car.has_fuel():
+                summary_tab.extend([
+                    html.Div(
+                        fig_filter.add_graph(dcc.Graph(id="fuel_consumption_fig"), "start_at", ["consumption_fuel_km"],
+                                             figures.fuel_consumption_fig),
+                        className="md-surface-card"
+                    ),
+                    html.Div(
+                        fig_filter.add_graph(dcc.Graph(id="fuel_consumption_fig_by_speed"), "speed_average",
+                                             ["consumption_fuel_km"] * 2, figures.fuel_consumption_fig_by_speed),
+                        className="md-surface-card"
+                    )
+                ])
             maps = html.Div(
                 fig_filter.add_map(dcc.Graph(id="trips_map", style={"height": '82vh'}), "lat",
                                    ["long", "start_at_str"], figures.trips_map),

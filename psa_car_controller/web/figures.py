@@ -24,6 +24,8 @@ consumption_df = ERROR_DIV
 trips_map = ERROR_DIV
 consumption_fig_by_speed = ERROR_DIV
 consumption_fig_by_temp = ERROR_DIV
+fuel_consumption_fig = ERROR_DIV
+fuel_consumption_fig_by_speed = ERROR_DIV
 table_fig = ERROR_DIV
 info = ""
 battery_table = ERROR_DIV
@@ -35,11 +37,16 @@ ELEC_CONSUM_KW = "elec_consum_kw"
 ELEC_CONSUM_PRICE = "elec_consum_price"
 AVG_CONSUM_KW = "avg_consum_kw"
 AVG_CONSUM_PRICE = "avg_consum_price"
+AVG_FUEL_CONSUM_KM = "avg_fuel_consum_km"
+FUEL_CONSUM_L = "fuel_consum_l"
+EV_RATIO = "ev_ratio"
+TOTAL_DISTANCE = "total_distance"
 CURRENCY = "€"
 EXPORT_FORMAT = "csv"
 
 MD_PRIMARY = "#1a73e8"
 MD_ACCENT = "#00897b"
+MD_FUEL = "#f57c00"
 
 
 def apply_material_layout(fig):
@@ -57,23 +64,47 @@ def apply_material_layout(fig):
     return fig
 
 
-def get_summary_cards():
-    return {"Average consumption": {"text": [card_value_div(AVG_CONSUM_KW, "kWh/100km"),
-                                             card_value_div(AVG_CONSUM_PRICE, f"{CURRENCY}/100km")],
-                                    "src": dash_app.get_asset_url("images/consumption.svg")},
-            "Average emission": {"text": [card_value_div(AVG_EMISSION_KM, " g/km"),
-                                          card_value_div(AVG_EMISSION_KW, "g/kWh")],
-                                 "src": dash_app.get_asset_url("images/pollution.svg")},
-            "Average charge speed": {"text": [card_value_div(AVG_CHARGE_SPEED, " kW")],
-                                     "src": dash_app.get_asset_url("images/battery-charge-line.svg")},
-            "Electricity consumption": {"text": [card_value_div(ELEC_CONSUM_KW, "kWh"),
-                                                 card_value_div(ELEC_CONSUM_PRICE, CURRENCY)],
-                                        "src": dash_app.get_asset_url("images/electricity bill.svg")}
-            }
+def get_summary_cards(car: Car = None):
+    cards = {}
+    if car is None or car.has_battery():
+        cards["Average electric"] = {
+            "text": [card_value_div(AVG_CONSUM_KW, "kWh/100km"),
+                     card_value_div(AVG_CONSUM_PRICE, f"{CURRENCY}/100km")],
+            "src": dash_app.get_asset_url("images/consumption.svg")
+        }
+    if car is not None and car.has_fuel():
+        cards["Fuel consumption"] = {
+            "text": [card_value_div(AVG_FUEL_CONSUM_KM, "L/100km"),
+                     card_value_div(FUEL_CONSUM_L, "L")],
+            "src": dash_app.get_asset_url("images/fuel.svg")
+        }
+    if car is not None and car.is_hybrid():
+        cards["Electric driving"] = {
+            "text": [card_value_div(EV_RATIO, "% EV"),
+                     card_value_div(TOTAL_DISTANCE, "km")],
+            "src": dash_app.get_asset_url("images/ev-mode.svg")
+        }
+    if car is None or car.has_battery():
+        cards["Electricity used"] = {
+            "text": [card_value_div(ELEC_CONSUM_KW, "kWh"),
+                     card_value_div(ELEC_CONSUM_PRICE, CURRENCY)],
+            "src": dash_app.get_asset_url("images/electricity bill.svg")
+        }
+        cards["Average charge speed"] = {
+            "text": [card_value_div(AVG_CHARGE_SPEED, "kW")],
+            "src": dash_app.get_asset_url("images/battery-charge-line.svg")
+        }
+        cards["Average emission"] = {
+            "text": [card_value_div(AVG_EMISSION_KM, "g/km"),
+                     card_value_div(AVG_EMISSION_KW, "g/kWh")],
+            "src": dash_app.get_asset_url("images/pollution.svg")
+        }
+    return cards
 
 
 def get_figures(car: Car):
-    global consumption_fig, trips_map, consumption_fig_by_speed, table_fig, battery_table, consumption_fig_by_temp
+    global consumption_fig, trips_map, consumption_fig_by_speed, table_fig, battery_table, consumption_fig_by_temp, \
+        fuel_consumption_fig, fuel_consumption_fig_by_speed
     lats = [42, 41]
     lons = [1, 2]
     names = ["undefined", "undefined"]
@@ -114,9 +145,9 @@ def get_figures(car: Car):
                   'format': deepcopy(nb_format).symbol_suffix(" min").precision(0)},
                  {'id': 'speed_average', 'name': 'avg. speed', 'type': 'numeric',
                   'format': deepcopy(nb_format).symbol_suffix(" km/h").precision(0)},
-                 {'id': 'consumption_km', 'name': 'avg. consumption', 'type': 'numeric',
+                 {'id': 'consumption_km', 'name': 'avg. elec.', 'type': 'numeric',
                   'format': deepcopy(nb_format).symbol_suffix(" kWh/100km")},
-                 {'id': 'consumption_fuel_km', 'name': 'average consumption fuel', 'type': 'numeric',
+                 {'id': 'consumption_fuel_km', 'name': 'avg. fuel', 'type': 'numeric',
                   'format': deepcopy(nb_format).symbol_suffix(" L/100km")},
                  {'id': 'distance', 'name': 'distance', 'type': 'numeric',
                   'format': nb_format.symbol_suffix(" km").precision(1)},
@@ -132,7 +163,23 @@ def get_figures(car: Car):
             },
             {
                 'if': {'column_id': ['altitude_diff']},
-                'color': 'black'
+                'color': '#1f1f1f'
+            },
+            {
+                'if': {
+                    'filter_query': '{consumption_fuel_km} > 0',
+                    'column_id': 'consumption_fuel_km'
+                },
+                'color': '#e65100',
+                'fontWeight': '600'
+            },
+            {
+                'if': {
+                    'filter_query': '{consumption_km} > 0',
+                    'column_id': 'consumption_km'
+                },
+                'color': '#1a73e8',
+                'fontWeight': '500'
             }
         ],
         style_cell_conditional=style_cell_conditional,
@@ -232,6 +279,25 @@ def get_figures(car: Car):
     consumption_fig_by_temp.update_layout(xaxis_title="Average temperature (°C)",
                                           yaxis_title="Consumption (kWh/100km)")
     apply_material_layout(consumption_fig_by_temp)
+
+    fuel_consumption_fig = px.histogram(x=[0], y=[1], title='Fuel consumption over time',
+                                        histfunc="avg", color_discrete_sequence=[MD_FUEL])
+    fuel_consumption_fig.update_layout(yaxis_title="Fuel consumption (L/100km)", xaxis_title="Date", bargap=0.12)
+    fuel_consumption_fig.update_xaxes(type="date", tickformat="%d/%m/%Y")
+    apply_material_layout(fuel_consumption_fig)
+
+    fuel_consumption_fig_by_speed = px.histogram(data_frame=[{"start_at": 1, "speed_average": 2}], x="start_at",
+                                                 y="speed_average", histfunc="avg",
+                                                 title="Fuel consumption by speed",
+                                                 color_discrete_sequence=[MD_FUEL])
+    fuel_consumption_fig_by_speed.update_traces(xbins_size=15)
+    fuel_consumption_fig_by_speed.update_layout(bargap=0.08)
+    fuel_consumption_fig_by_speed.add_trace(
+        go.Scatter(mode="markers", x=[0], y=[0], name="Trips",
+                   marker={"color": "#bf360c", "size": 7, "opacity": 0.75}))
+    fuel_consumption_fig_by_speed.update_layout(xaxis_title="Average speed (km/h)",
+                                                yaxis_title="Fuel consumption (L/100km)")
+    apply_material_layout(fuel_consumption_fig_by_speed)
     return True
 
 
