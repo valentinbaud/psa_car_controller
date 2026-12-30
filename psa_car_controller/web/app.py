@@ -81,7 +81,8 @@ def config_flask(title, base_path, debug: bool, host, port, reloader=False,
     else:
         application = DispatcherMiddleware(Flask('dummy_app'), {base_path: app})
         requests_pathname_prefix = base_path + "/"
-    dash_app = Dash(external_stylesheets=[dbc.themes.BOOTSTRAP, dbc.icons.BOOTSTRAP],
+    roboto_font = "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"
+    dash_app = Dash(external_stylesheets=[dbc.themes.BOOTSTRAP, dbc.icons.BOOTSTRAP, roboto_font],
                     external_scripts=locale_url, title=title,
                     server=app, requests_pathname_prefix=requests_pathname_prefix,
                     suppress_callback_exceptions=True)

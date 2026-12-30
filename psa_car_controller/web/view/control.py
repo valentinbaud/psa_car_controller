@@ -53,7 +53,7 @@ def get_control_tabs(config):
                                                                     soh))],
                                         "src": dash_app.get_asset_url("images/battery-soh.svg")}
                 cards.move_to_end("Mileage")
-            el.append(dbc.Container(dbc.Row(children=create_card(cards)), fluid=True))
+            el.append(dbc.Container(dbc.Row(children=create_card(cards)), fluid=True, className="px-0"))
             if config.remote_control:
                 try:
                     preconditionning_state = car.status.preconditionning.air_conditioning.status != "Disabled"
@@ -63,9 +63,9 @@ def get_control_tabs(config):
                     buttons_row.extend([Button(REFRESH_SWITCH, car.vin,
                                                html.Div([
                                                    html.Img(src=dash_app.get_asset_url("images/sync.svg"),
-                                                            width="50px"),
-                                                   refresh_date
-                                               ]),
+                                                            width="32px", className="me-2"),
+                                                   html.Span(refresh_date, style={"fontSize": "0.85rem"})
+                                               ], className="d-flex align-items-center justify-content-center"),
                                                myp.remote_client.wakeup).get_html(),
                                         Switch(CHARGE_SWITCH, car.vin, "Charge", myp.remote_client.charge_now,
                                                charging_state).get_html(),
@@ -81,7 +81,7 @@ def get_control_tabs(config):
                 label=label,
                 id="tab-" + car.vin,
                 tab_id="tab-" + car.vin,
-                children=[dbc.Row(buttons_row), *el],
+                children=[dbc.Row(buttons_row, className="mb-2"), *el],
             )
         )
 

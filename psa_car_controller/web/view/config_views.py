@@ -18,9 +18,9 @@ logger = logging.getLogger(__name__)
 app = PSACarController()
 INITIAL_SETUP: InitialSetup = None
 
-setup_config_layout = dbc.Row(dbc.Col(md=12, lg=2, className="m-3", children=[
-    dbc.Row(html.H2('Config')),
-    dbc.Row(className="ms-2", children=[
+setup_config_layout = dbc.Row(dbc.Col(md=8, lg=5, className="mx-auto", children=[
+    html.Div(className="md-form-card", children=[
+        html.H3('PSA Account Configuration', className="mb-4 fw-medium"),
         dbc.Form([
             html.Div(className="mb-3", children=[
                 dbc.Label("Car Brand", html_for="psa-app"),
@@ -52,7 +52,7 @@ setup_config_layout = dbc.Row(dbc.Col(md=12, lg=2, className="m-3", children=[
                     "PSA account password",
                     color="secondary",
                 )]),
-            html.Div(className="mb-3", children=[
+            html.Div(className="mb-4", children=[
                 dbc.Label("Country code", html_for="countrycode"),
                 dbc.Input(
                     type="text",
@@ -63,41 +63,48 @@ setup_config_layout = dbc.Row(dbc.Col(md=12, lg=2, className="m-3", children=[
                     "Example: FR for FRANCE or GB for Great Britain...",
                     color="secondary",
                 )]),
-            dbc.Row(dbc.Button("Submit", color="primary", id="submit-form")),
-            dbc.Row(dbc.FormText(
-                "After submit be patient it can take some time...",
-                color="secondary")),
+            dbc.Button("Submit", color="primary", id="submit-form", className="w-100"),
+            html.Div(dbc.FormText(
+                "After submit be patient, it can take some time...",
+                color="secondary"), className="mt-2 text-center"),
             dcc.Loading(
                 id="loading-2",
-                children=[html.Div([html.Div(id="form_result")])],
+                children=[html.Div([html.Div(id="form_result", className="mt-3")])],
                 type="circle",
             ),
         ])
     ])]))
 
-config_otp_layout = dbc.Row(dbc.Col(className="col-md-12 col-lg-2 m-3", children=[
-    dbc.Row(html.H2('Config OTP')),
-    dbc.Form(className="ms-2", children=[
-        dbc.Label("Click to receive a code by SMS", html_for="ask-sms"),
-        dbc.Button("Send SMS", color="info", id="ask-sms"),
-        html.Div(id="sms-demand-result", className="mt-2"),
-        dbc.Label("Write the code you just received by SMS", html_for="psa-email"),
-        dbc.Input(type="text", id="psa-code", placeholder="Enter code"),
-        dbc.Label("Enter your PIN code", html_for="psa-pin"),
-        dbc.Input(
-            type="password",
-            id="psa-pin",
-            placeholder="Enter codepin",
-        ),
-        dbc.FormText(
-            "It's a digit password",
-            color="secondary",
-        ),
-        html.Div([
-            dbc.Button("Submit", color="primary", id="finish-otp"),
-            html.Div(id="opt-result")]),
-        dcc.Location(id="otp-redirect-url", refresh=True),
-        dcc.Interval(id="otp-redirect-interval", interval=5000, n_intervals=0, disabled=True),
+config_otp_layout = dbc.Row(dbc.Col(md=8, lg=5, className="mx-auto", children=[
+    html.Div(className="md-form-card", children=[
+        html.H3('OTP Configuration', className="mb-4 fw-medium"),
+        dbc.Form([
+            html.Div(className="mb-4", children=[
+                dbc.Label("Click to receive a code by SMS", html_for="ask-sms", className="d-block"),
+                dbc.Button("Send SMS", color="primary", id="ask-sms", className="md-tonal-btn"),
+                html.Div(id="sms-demand-result", className="mt-2"),
+            ]),
+            html.Div(className="mb-3", children=[
+                dbc.Label("SMS code", html_for="psa-code"),
+                dbc.Input(type="text", id="psa-code", placeholder="Enter code received by SMS"),
+            ]),
+            html.Div(className="mb-4", children=[
+                dbc.Label("PIN code", html_for="psa-pin"),
+                dbc.Input(
+                    type="password",
+                    id="psa-pin",
+                    placeholder="Enter PIN code",
+                ),
+                dbc.FormText(
+                    "4-digit password",
+                    color="secondary",
+                ),
+            ]),
+            dbc.Button("Submit", color="primary", id="finish-otp", className="w-100"),
+            html.Div(id="opt-result", className="mt-3"),
+            dcc.Location(id="otp-redirect-url", refresh=True),
+            dcc.Interval(id="otp-redirect-interval", interval=5000, n_intervals=0, disabled=True),
+        ])
     ])]))
 
 
@@ -107,16 +114,11 @@ def log_layout():
             log_text = f.read()
     except Exception as e:
         log_text = f"Can't read log file: {e}"
-    return html.H3(className="m-2", children=["Log:", dbc.Container(
-        fluid=True,
-        style={"height": "80vh",
-               "overflow": "auto",
-               "display": "flex",
-               "flex-direction": "column-reverse",
-               "white-space": "pre-line"},
-        children=log_text,
-        className="m-3 bg-light h5"),
-        html.Div(id="empty-div")])
+    return html.Div(className="md-surface-card", children=[
+        html.H4("Application Logs", className="mb-3 fw-medium"),
+        html.Div(log_text, className="md-log-box"),
+        html.Div(id="empty-div")
+    ])
 
 
 def config_layout(activeTabs="log"):

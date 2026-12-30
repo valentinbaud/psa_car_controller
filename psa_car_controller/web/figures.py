@@ -38,6 +38,24 @@ AVG_CONSUM_PRICE = "avg_consum_price"
 CURRENCY = "€"
 EXPORT_FORMAT = "csv"
 
+MD_PRIMARY = "#1a73e8"
+MD_ACCENT = "#00897b"
+
+
+def apply_material_layout(fig):
+    fig.update_layout(
+        font={"family": "Roboto, -apple-system, BlinkMacSystemFont, sans-serif", "color": "#1f1f1f", "size": 13},
+        title={"font": {"size": 17, "color": "#1f1f1f"}, "x": 0.01, "xanchor": "left"},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        margin={"t": 54, "b": 46, "l": 56, "r": 24},
+        hoverlabel={"bgcolor": "#1f1f1f", "font_color": "#ffffff", "bordercolor": "#1f1f1f"},
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1},
+    )
+    fig.update_xaxes(showgrid=False, linecolor="#dadce0", zeroline=False)
+    fig.update_yaxes(gridcolor="#e8eaed", linecolor="rgba(0,0,0,0)", zeroline=False)
+    return fig
+
 
 def get_summary_cards():
     return {"Average consumption": {"text": [card_value_div(AVG_CONSUM_KW, "kWh/100km"),
@@ -88,7 +106,7 @@ def get_figures(car: Car):
             'width': '10%',
             'maxWidth': '10%',
             'minWidth': '10%',
-            'color': 'gray'
+            'color': '#3c4043'
         },
         columns=[{'id': 'id', 'name': '#', 'type': 'numeric'},
                  {'id': 'start_at_str', 'name': 'start at', 'type': 'datetime'},
@@ -123,18 +141,21 @@ def get_figures(car: Car):
     )
     # consumption_fig
     consumption_fig = px.histogram(x=[0], y=[1], title='Consumption of the car',
-                                   histfunc="avg")
-    consumption_fig.update_layout(yaxis_title="Consumption kWh/100Km", xaxis_title="date")
+                                   histfunc="avg", color_discrete_sequence=[MD_PRIMARY])
+    consumption_fig.update_layout(yaxis_title="Consumption (kWh/100km)", xaxis_title="Date", bargap=0.12)
     consumption_fig.update_xaxes(type="date", tickformat="%d/%m/%Y")
+    apply_material_layout(consumption_fig)
 
     consumption_fig_by_speed = px.histogram(data_frame=[{"start_at": 1, "speed_average": 2}], x="start_at",
                                             y="speed_average", histfunc="avg",
-                                            title="Consumption by speed")
+                                            title="Consumption by speed",
+                                            color_discrete_sequence=[MD_PRIMARY])
     consumption_fig_by_speed.update_traces(xbins_size=15)
-    consumption_fig_by_speed.update_layout(bargap=0.05)
-    consumption_fig_by_speed.add_trace(go.Scatter(mode="markers", x=[0],
-                                                  y=[0], name="Trips"))
-    consumption_fig_by_speed.update_layout(xaxis_title="average Speed km/h", yaxis_title="Consumption kWh/100Km")
+    consumption_fig_by_speed.update_layout(bargap=0.08)
+    consumption_fig_by_speed.add_trace(go.Scatter(mode="markers", x=[0], y=[0], name="Trips",
+                                                  marker={"color": MD_ACCENT, "size": 7, "opacity": 0.75}))
+    consumption_fig_by_speed.update_layout(xaxis_title="Average speed (km/h)", yaxis_title="Consumption (kWh/100km)")
+    apply_material_layout(consumption_fig_by_speed)
     # battery_table
     battery_table = DataTable(
         id='battery-table',
@@ -144,7 +165,7 @@ def get_figures(car: Car):
             'width': '10%',
             'maxWidth': '10%',
             'minWidth': '10%',
-            'color': 'gray'
+            'color': '#3c4043'
         },
         sort_by=[{'column_id': 'start_at_str', 'direction': 'desc'}],
         columns=[{'id': 'start_at_str', 'name': 'start at', 'type': 'datetime'},
@@ -168,44 +189,49 @@ def get_figures(car: Car):
         style_data_conditional=[
             {
                 'if': {'column_id': ['start_level', "end_level"]},
-                'color': 'black'
+                'color': '#1f1f1f',
+                'fontWeight': '500'
             },
             {
                 'if': {
                     'filter_query': '{start_level} < 15',
                     'column_id': 'start_level'
                 },
-                'color': 'red'
+                'color': '#d93025',
+                'fontWeight': '600'
             },
             {
                 'if': {
                     'filter_query': '{end_level} > 85',
                     'column_id': 'end_level'
                 },
-                'color': 'green'
+                'color': '#188038',
+                'fontWeight': '600'
             },
             {
                 'if': {
                     'filter_query': '{charging_mode} = "Quick"'
                 },
-                'backgroundColor': 'ivory'
+                'backgroundColor': '#e8f0fe'
             },
             {
                 'if': {'column_id': 'price'},
-                'color': 'dodgerblue',
-                'font-weihgt': 'bold'
+                'color': '#1a73e8',
+                'fontWeight': '600'
             }
         ],
     )
     consumption_fig_by_temp = px.histogram(x=[0], y=[0],
-                                           histfunc="avg", title="Consumption by temperature")
+                                           histfunc="avg", title="Consumption by temperature",
+                                           color_discrete_sequence=[MD_PRIMARY])
     consumption_fig_by_temp.update_traces(xbins_size=2)
-    consumption_fig_by_temp.update_layout(bargap=0.05)
+    consumption_fig_by_temp.update_layout(bargap=0.08)
     consumption_fig_by_temp.add_trace(
-        go.Scatter(mode="markers", x=[0],
-                   y=[0], name="Trips"))
-    consumption_fig_by_temp.update_layout(xaxis_title="average temperature in °C",
-                                          yaxis_title="Consumption kWh/100Km")
+        go.Scatter(mode="markers", x=[0], y=[0], name="Trips",
+                   marker={"color": MD_ACCENT, "size": 7, "opacity": 0.75}))
+    consumption_fig_by_temp.update_layout(xaxis_title="Average temperature (°C)",
+                                          yaxis_title="Consumption (kWh/100km)")
+    apply_material_layout(consumption_fig_by_temp)
     return True
 
 
@@ -215,8 +241,9 @@ def get_battery_curve_fig(row: dict, car: Car):
     charge = Database.get_charge(car.vin, start_date)
     battery_curves = Charging.get_battery_curve(conn, charge, car)
     battery_curves_dict = list(map(lambda bc: bc.__dict__, battery_curves))
-    fig = px.line(battery_curves_dict, x="level", y="speed")
-    fig.update_layout(xaxis_title="Battery %", yaxis_title="Charging speed in kW")
+    fig = px.line(battery_curves_dict, x="level", y="speed", color_discrete_sequence=[MD_PRIMARY])
+    fig.update_layout(xaxis_title="Battery (%)", yaxis_title="Charging speed (kW)")
+    apply_material_layout(fig)
     return html.Div(Graph(figure=fig))
 
 
@@ -227,6 +254,7 @@ def get_altitude_fig(trip: Trip):
     start_mileage = res[0][0]
     for line in res:
         line[0] = line[0] - start_mileage
-    fig = px.line(res, x=0, y=1)
-    fig.update_layout(xaxis_title="Distance km", yaxis_title="Altitude m")
+    fig = px.line(res, x=0, y=1, color_discrete_sequence=[MD_ACCENT])
+    fig.update_layout(xaxis_title="Distance (km)", yaxis_title="Altitude (m)")
+    apply_material_layout(fig)
     return html.Div(Graph(figure=fig))

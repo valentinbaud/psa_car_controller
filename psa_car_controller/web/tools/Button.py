@@ -35,9 +35,14 @@ class Button:
         return self._response_id
 
     def get_html(self):
-        return dbc.Col([dbc.Button(self.label, id=self.get_button_id(), n_clicks=0, color="light",
-                                   className="w-100"),
-                        html.Div(id=self.get_response_id())])
+        return dbc.Col(
+            html.Div([
+                dbc.Button(self.label, id=self.get_button_id(), n_clicks=0, color="light",
+                           className="w-100 md-sync-btn"),
+                html.Div(id=self.get_response_id())
+            ], className="md-control-tile"),
+            sm=12, md=6, lg=3, className="py-2"
+        )
 
     def call(self, value):  # pylint: disable=unused-argument
         self._fct(self._element_id)

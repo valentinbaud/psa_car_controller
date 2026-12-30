@@ -51,21 +51,35 @@ def get_default_car() -> Car:
 def add_header(el):
     version = "v" + __version__
     github_url = "https://github.com/valentinbaud/psa_car_controller"
-    dbc_version = dbc.Button(html.I(version, className="m-1"),
-                             size='sm',
-                             color="secondary",
-                             className="me-1 bi bi-github",
-                             external_link=True, href=github_url)
-    return dbc.Row([dbc.Col(dcc.Link(html.H1('My car info'), href=dash_app.get_relative_path("/"),
-                                     style={"TextDecoration": "none"})),
-                    dbc.Col(html.Div([dbc_version,
-                                      dcc.Link(
-                                          html.Img(src=dash_app.get_asset_url("images/settings.svg"),
-                                                   width="30veh"),
-                                          href=dash_app.get_relative_path("/config"),
-                                          className="float-end")],
-                                     className="d-grid gap-2 d-md-flex justify-content-md-end",))],
-                   className='align-items-center'), el
+    dbc_version = dbc.Button(
+        [html.I(className="bi bi-github"), html.Span(version)],
+        size='sm',
+        color="light",
+        className="md-version-chip",
+        external_link=True,
+        href=github_url
+    )
+    settings_btn = dcc.Link(
+        html.I(className="bi bi-gear-fill"),
+        href=dash_app.get_relative_path("/config"),
+        className="md-icon-btn",
+        title="Settings"
+    )
+    return dbc.Row([
+        dbc.Col(
+            dcc.Link(
+                [html.Span(html.I(className="bi bi-ev-front-fill"), className="md-brand-icon"),
+                 html.H1('My Car Info', className="md-brand-title")],
+                href=dash_app.get_relative_path("/"),
+                className="md-brand-link"
+            ),
+            width="auto"
+        ),
+        dbc.Col(
+            html.Div([dbc_version, settings_btn],
+                     className="d-flex align-items-center justify-content-end gap-2")
+        )
+    ], className='align-items-center justify-content-between md-topbar'), el
 
 
 @dash_app.callback(Output('page-content', 'children'),
@@ -260,15 +274,27 @@ def serve_layout():
             figures.EXPORT_FORMAT = APP.config.General.export_format
             summary_tab = [
                 dbc.Container(dbc.Row(id="summary-cards",
-                                      children=create_card(figures.get_summary_cards())), fluid=True),
-                fig_filter.add_graph(dcc.Graph(id="consumption_fig"), "start_at", ["consumption_km"],
-                                     figures.consumption_fig),
-                fig_filter.add_graph(dcc.Graph(id="consumption_fig_by_speed"), "speed_average",
-                                     ["consumption_km"] * 2, figures.consumption_fig_by_speed),
-                fig_filter.add_graph(dcc.Graph(id="consumption_graph_by_temp"), "consumption_by_temp",
-                                     ["consumption_km"] * 2, figures.consumption_fig_by_temp)]
-            maps = fig_filter.add_map(dcc.Graph(id="trips_map", style={"height": '90vh'}), "lat",
-                                      ["long", "start_at_str"], figures.trips_map)
+                                      children=create_card(figures.get_summary_cards())), fluid=True, className="px-0"),
+                html.Div(
+                    fig_filter.add_graph(dcc.Graph(id="consumption_fig"), "start_at", ["consumption_km"],
+                                         figures.consumption_fig),
+                    className="md-surface-card"
+                ),
+                html.Div(
+                    fig_filter.add_graph(dcc.Graph(id="consumption_fig_by_speed"), "speed_average",
+                                         ["consumption_km"] * 2, figures.consumption_fig_by_speed),
+                    className="md-surface-card"
+                ),
+                html.Div(
+                    fig_filter.add_graph(dcc.Graph(id="consumption_graph_by_temp"), "consumption_by_temp",
+                                         ["consumption_km"] * 2, figures.consumption_fig_by_temp),
+                    className="md-surface-card"
+                )]
+            maps = html.Div(
+                fig_filter.add_map(dcc.Graph(id="trips_map", style={"height": '82vh'}), "lat",
+                                   ["long", "start_at_str"], figures.trips_map),
+                className="md-map-card"
+            )
             fig_filter.add_table("trips", figures.table_fig)
             fig_filter.add_table("chargings", figures.battery_table)
             fig_filter.src = {"trips": trips.get_trips_as_dict(), "chargings": chargings}
@@ -284,32 +310,34 @@ def serve_layout():
         data_div = html.Div([
             *fig_filter.get_store(),
             html.Div([
-                dbc.Row(
-                    children=range_slider,
-                    style={"paddingLeft": "40px", "paddingRight": "40px", "height": "50px"},
-                ),
+                html.Div([
+                    html.Div("Date range", className="md-slider-label"),
+                    range_slider
+                ], className="md-slider-card"),
                 dbc.Tabs([
                     dbc.Tab(label="Summary", tab_id="summary", children=summary_tab),
                     dbc.Tab(label="Trips", tab_id="trips", id="tab_trips",
-                            children=[dbc.Row(
-                                dbc.Col([
-                                    dcc.Loading(
-                                        id="loading-div-trips",
-                                        children=[html.Div([html.Div(id="loading-output-trips")])],
-                                        type="circle",
-                                        parent_className="export-load-anim"
-                                    ),
-                                    dbc.Button("Export trips data",
-                                               id="export-trips-table",
-                                               n_clicks=0,
-                                               size="sm",
-                                               color="light",
-                                               className="m-1 w-200"
-                                               )],
-                                    className="d-grid gap-2 d-md-flex justify-content-md-end"
-                                )
-                            ),
+                            children=[html.Div([
+                                dbc.Row(
+                                    dbc.Col([
+                                        dcc.Loading(
+                                            id="loading-div-trips",
+                                            children=[html.Div([html.Div(id="loading-output-trips")])],
+                                            type="circle",
+                                            parent_className="export-load-anim"
+                                        ),
+                                        dbc.Button([html.I(className="bi bi-download me-2"), "Export trips data"],
+                                                   id="export-trips-table",
+                                                   n_clicks=0,
+                                                   size="sm",
+                                                   color="light",
+                                                   className="mb-3 md-tonal-btn"
+                                                   )],
+                                        className="d-flex align-items-center justify-content-end gap-2"
+                                    )
+                                ),
                                 html.Div(id="tab_trips_fig", children=figures.table_fig),
+                            ], className="md-surface-card"),
                                 dbc.Modal(
                                 [
                                     dbc.ModalHeader("Altitude"),
@@ -318,7 +346,7 @@ def serve_layout():
                                     dbc.ModalFooter(
                                         dbc.Button("Close",
                                                    id="tab_trips_popup-close",
-                                                   className="ms-auto")
+                                                   className="ms-auto md-tonal-btn")
                                     ),
                                 ],
                                 id="tab_trips_popup",
@@ -326,25 +354,27 @@ def serve_layout():
                             )
                             ]),
                     dbc.Tab(label="Charge", tab_id="charge", id="tab_charge",
-                            children=[dbc.Row(
-                                dbc.Col([
-                                    dcc.Loading(
-                                        id="loading-div-battery",
-                                        children=[html.Div([html.Div(id="loading-output-battery")])],
-                                        type="circle",
-                                        parent_className="export-load-anim"
-                                    ),
-                                    dbc.Button("Export charging data",
-                                               id="export-battery-table",
-                                               n_clicks=0,
-                                               size="sm",
-                                               color="light",
-                                               className="m-1 w-200"
-                                               )],
-                                    className="d-grid gap-2 d-md-flex justify-content-md-end"
-                                )
-                            ),
+                            children=[html.Div([
+                                dbc.Row(
+                                    dbc.Col([
+                                        dcc.Loading(
+                                            id="loading-div-battery",
+                                            children=[html.Div([html.Div(id="loading-output-battery")])],
+                                            type="circle",
+                                            parent_className="export-load-anim"
+                                        ),
+                                        dbc.Button([html.I(className="bi bi-download me-2"), "Export charging data"],
+                                                   id="export-battery-table",
+                                                   n_clicks=0,
+                                                   size="sm",
+                                                   color="light",
+                                                   className="mb-3 md-tonal-btn"
+                                                   )],
+                                        className="d-flex align-items-center justify-content-end gap-2"
+                                    )
+                                ),
                                 figures.battery_table,
+                            ], className="md-surface-card"),
                                 dbc.Modal(
                                 [
                                     dbc.ModalHeader(
@@ -354,7 +384,7 @@ def serve_layout():
                                     dbc.ModalFooter(
                                         dbc.Button("Close",
                                                    id="tab_battery_popup-close",
-                                                   className="ms-auto")
+                                                   className="ms-auto md-tonal-btn")
                                     ),
                                 ],
                                 id="tab_battery_popup",
@@ -364,8 +394,8 @@ def serve_layout():
                     dbc.Tab(label="Map", tab_id="map", children=[maps]),
                     dbc.Tab(label="Control", tab_id="control", children=html.Iframe(
                         src=dash_app.config.requests_pathname_prefix + "control?header=false",
-                        style={"position": "absolute",
-                               "height": "100%",
+                        style={"position": "relative",
+                               "height": "78vh",
                                "width": "100%",
                                "border": "none"}))
                 ],
@@ -390,4 +420,4 @@ except (IndexError, TypeError, AttributeError):
 
 dash_app.layout = dbc.Container(fluid=True, children=[dcc.Location(id='url', refresh=False),
                                                       html.Div(id='page-content')],
-                                style={"height": "100vh"})
+                                className="md-app-container")

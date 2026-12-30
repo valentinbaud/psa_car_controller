@@ -37,8 +37,9 @@ def get_marks_from_start_end(start, end):
 
 
 def card_value_div(card_id, unit, value="-"):
-    return html.Div([html.Div(value, id=card_id, className="me-2"), html.Div(unit)],
-                    className="d-flex flex-row justify-content-center")
+    return html.Div([html.Div(value, id=card_id, className="md-kpi-value"),
+                     html.Div(unit, className="md-kpi-unit")],
+                    className="d-flex flex-row align-items-baseline")
 
 
 def dash_date_to_datetime(st):
@@ -51,21 +52,20 @@ def create_card(card: dict):
     res = []
     for tile, value in card.items():
         rows = value["text"]
-        # if isinstance(text, str):
-        #     text = html.H3(text)
-        html_text = []
-        for row in rows:
-            html_text.append(html.Div(row, className="d-flex flex-row justify-content-center"))
+        html_text = [html.Div(row, className="d-flex flex-row") for row in rows]
         res.append(html.Div(
             dbc.Card([
-                html.H4(tile, className="card-title text-center"),
-                dbc.Row([
-                    dbc.Col(dbc.CardBody(html_text, style={"whiteSpace": "nowrap", "fontSize": "160%"}),
-                            className="text-center"),
-                    dbc.Col(dbc.CardImg(src=value.get("src", Component.UNDEFINED), style={"maxHeight": "7rem"}))
-                ],
-                    className="align-items-center flex-nowrap")
-            ], className="h-100 p-2"),
+                html.Div([
+                    html.Div([
+                        html.Div(tile, className="md-kpi-title"),
+                        html.Div(html_text, style={"whiteSpace": "nowrap"})
+                    ], className="flex-grow-1"),
+                    html.Div(
+                        html.Img(src=value.get("src", Component.UNDEFINED)),
+                        className="md-kpi-icon-wrap ms-3"
+                    )
+                ], className="d-flex align-items-center justify-content-between h-100")
+            ], className="h-100 md-kpi-card"),
             className="col-sm-12 col-md-6 col-lg-3 py-2"
         ))
     return res

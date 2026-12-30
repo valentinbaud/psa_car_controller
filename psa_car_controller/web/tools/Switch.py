@@ -18,11 +18,18 @@ class Switch(Button):
                           prevent_initial_call=prevent_initial_call)(self.call)
 
     def get_html(self):
-        return dbc.Col([daq.ToggleSwitch(  # pylint: disable=not-callable
-            id=self.get_button_id(),
-            value=self.value,
-            label=self.label
-        ), html.Div(id=self.get_response_id())])
+        return dbc.Col(
+            html.Div([
+                daq.ToggleSwitch(  # pylint: disable=not-callable
+                    id=self.get_button_id(),
+                    value=self.value,
+                    label=self.label,
+                    color="#1a73e8"
+                ),
+                html.Div(id=self.get_response_id())
+            ], className="md-control-tile"),
+            sm=12, md=6, lg=3, className="py-2"
+        )
 
     def call(self, value):
         self._fct(self._element_id, value)
