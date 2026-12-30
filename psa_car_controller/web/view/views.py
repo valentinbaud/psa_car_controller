@@ -414,6 +414,7 @@ try:
         figures.CURRENCY = APP.config.General.currency
         figures.EXPORT_FORMAT = APP.config.General.export_format
         update_trips()
+        serve_layout()
     Database.set_db_callback(update_trips)
 except (IndexError, TypeError, AttributeError):
     logger.error("Failed to get trips, there is probably not enough data yet:", exc_info=True)

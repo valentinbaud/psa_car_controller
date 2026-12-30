@@ -43,6 +43,9 @@ const logger = (function () {
 function addLocaleDate (data, dateKey) {
   const dateOption = [undefined, { hour: 'numeric', minute: 'numeric' }]
   function dateToLocale (row, key) {
+    if (row[key] == null) {
+      return
+    }
     const date = new Date(row[key])
     row[key] = date.getTime()
     row[key + '_str'] = date.toLocaleDateString(...dateOption)
@@ -194,7 +197,10 @@ function updateCardsValue (data) {
     res.avg_consum_price = avgPriceKw * res.avg_consum_kw
   }
   for (const [key, value] of Object.entries(res)) {
-    document.getElementById(key).innerHTML = nbFormat(value)
+    const el = document.getElementById(key)
+    if (el && Number.isFinite(value)) {
+      el.innerHTML = nbFormat(value)
+    }
   }
 }
 
@@ -215,7 +221,7 @@ function sortDataset (ctx, data, tables) {
         return a[columnId] - b[columnId]
       })
     } else {
-      sorted = data[table.src].sort((a, b) => a[columnId].localeCompare(b[columnId]))
+      sorted = data[table.src].sort((a, b) => String(a[columnId] ?? '').localeCompare(String(b[columnId] ?? '')))
     }
     if (asc === false) {
       sorted = sorted.reverse()
@@ -254,6 +260,10 @@ function getLastPosition (trips) {
 function filterAndSort (data, range, figures, p, log, sort, config) { // eslint-disable-line no-unused-vars
   if (log > 10) {
     logger.disableLogger()
+  }
+  if (!data || !range || !figures) {
+    const count = p.table_src.length + p.graph_x_label.length + p.map_x_label.length
+    return Array(count).fill(dash_clientside.no_update) // eslint-disable-line no-undef
   }
   const ctx = dash_clientside.callback_context.triggered // eslint-disable-line  no-undef
   const outFigures = []; let dataFiltered
