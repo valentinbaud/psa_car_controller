@@ -1,3 +1,4 @@
+import json
 import logging
 from typing import Dict
 
@@ -159,6 +160,13 @@ class Trips(list):
                     imp_trip.speed_average = Trips.get_speed_average(imp_trip.distance, imp_trip.duration)
                     imp_trip.consumption_fuel_km = imp["consumption_fuel_km"] or 0
                     imp_trip.consumption_fuel = imp["consumption_fuel"] or 0
+                    if imp["positions_json"]:
+                        try:
+                            pos = json.loads(imp["positions_json"])
+                            for lat, lon in zip(pos.get("lat", []), pos.get("long", [])):
+                                imp_trip.add_points(lat, lon)
+                        except (ValueError, TypeError):
+                            pass
                     trips.check_and_append(imp_trip)
                 if imported_rows:
                     trips.sort(key=lambda t: t.start_at)

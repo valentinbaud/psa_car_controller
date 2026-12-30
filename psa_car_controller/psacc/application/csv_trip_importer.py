@@ -1,11 +1,14 @@
 import csv
 import io
+import json
 import logging
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import pytz
+import requests
 
+from psa_car_controller import __version__
 from psa_car_controller.psacc.model.car import Car, Cars
 from psa_car_controller.psacc.repository.db import Database
 from psa_car_controller.psacc.repository.trips import Trips
@@ -15,6 +18,7 @@ logger = logging.getLogger(__name__)
 TIME_OVERLAP_MARGIN_SEC = 15 * 60  # 15 minutes tolerance for matching trips
 MILEAGE_MATCH_KM = 2.0
 MILEAGE_TIME_MARGIN_SEC = 90 * 60
+GEO_USER_AGENT = f"psa_car_controller/{__version__} (+https://github.com/valentinbaud/psa_car_controller)"
 
 
 def _parse_float(value: Optional[str]) -> float:
@@ -85,16 +89,10 @@ def _cell(row: List[str], idx: Optional[int]) -> str:
     return row[idx].strip()
 
 
-def _parse_csv_row(row_num: int, row: List[str], cols: Dict[str, Optional[int]], local_tz) -> dict:
-    base_date = _parse_date(row[cols["date"]])
-    sh, sm = _parse_time_parts(row[cols["start"]])
-    start_local = base_date.replace(hour=sh, minute=sm, tzinfo=local_tz)
-
-    end_text = _cell(row, cols["end"])
-    dur_text = _cell(row, cols["duration"])
+def _compute_end_and_duration(base_date: datetime, start_local: datetime, end_text: str, dur_text: str):
     if end_text:
         eh, em = _parse_time_parts(end_text)
-        end_local = base_date.replace(hour=eh, minute=em, tzinfo=local_tz)
+        end_local = base_date.replace(hour=eh, minute=em, tzinfo=start_local.tzinfo)
         if end_local < start_local:
             end_local += timedelta(days=1)
     elif dur_text:
@@ -108,6 +106,16 @@ def _parse_csv_row(row_num: int, row: List[str], cols: Dict[str, Optional[int]],
         dh, dm = _parse_time_parts(dur_text)
         duration_hours = dh + dm / 60.0
         end_local = start_local + timedelta(hours=duration_hours)
+    return end_local, duration_hours
+
+
+def _parse_csv_row(row_num: int, row: List[str], cols: Dict[str, Optional[int]], local_tz) -> dict:
+    base_date = _parse_date(row[cols["date"]])
+    sh, sm = _parse_time_parts(row[cols["start"]])
+    start_local = base_date.replace(hour=sh, minute=sm, tzinfo=local_tz)
+    end_local, duration_hours = _compute_end_and_duration(
+        base_date, start_local, _cell(row, cols["end"]), _cell(row, cols["duration"])
+    )
 
     return {
         "row_num": row_num,
@@ -196,13 +204,117 @@ def _build_sample(row: dict, fuel_km: float) -> dict:
     }
 
 
+def _geocode_address(address: str, cache: Dict[str, Optional[Tuple[float, float]]]) -> Optional[Tuple[float, float]]:
+    query = " ".join(address.split())
+    if not query:
+        return None
+    if query in cache:
+        return cache[query]
+
+    coord = None
+    try:
+        resp = requests.get(
+            "https://api-adresse.data.gouv.fr/search/",
+            params={"q": query, "limit": 1},
+            timeout=5,
+        )
+        if resp.ok:
+            features = resp.json().get("features", [])
+            if features:
+                lon, lat = features[0]["geometry"]["coordinates"]
+                coord = (float(lat), float(lon))
+    except (requests.RequestException, KeyError, ValueError):
+        pass
+
+    if coord is None:
+        try:
+            resp = requests.get(
+                "https://nominatim.openstreetmap.org/search",
+                params={"q": query, "format": "json", "limit": 1},
+                headers={"User-Agent": GEO_USER_AGENT},
+                timeout=5,
+            )
+            if resp.ok and resp.json():
+                item = resp.json()[0]
+                coord = (float(item["lat"]), float(item["lon"]))
+        except (requests.RequestException, KeyError, ValueError):
+            pass
+
+    cache[query] = coord
+    return coord
+
+
+def _resolve_route_json(start_addr: str, end_addr: str, caches: dict) -> Optional[str]:
+    start_pt = _geocode_address(start_addr, caches["geo"])
+    end_pt = _geocode_address(end_addr, caches["geo"])
+    if not start_pt or not end_pt:
+        return None
+
+    route_key = (round(start_pt[0], 4), round(start_pt[1], 4), round(end_pt[0], 4), round(end_pt[1], 4))
+    if route_key in caches["route"]:
+        return caches["route"][route_key]
+
+    positions = {"lat": [start_pt[0], end_pt[0]], "long": [start_pt[1], end_pt[1]]}
+    try:
+        url = (
+            f"https://router.project-osrm.org/route/v1/driving/"
+            f"{start_pt[1]},{start_pt[0]};{end_pt[1]},{end_pt[0]}"
+        )
+        resp = requests.get(url, params={"overview": "simplified", "geometries": "geojson"}, timeout=6)
+        if resp.ok:
+            routes = resp.json().get("routes", [])
+            if routes:
+                coords = routes[0]["geometry"]["coordinates"]
+                positions = {"lat": [c[1] for c in coords], "long": [c[0] for c in coords]}
+    except (requests.RequestException, KeyError, ValueError):
+        pass
+
+    result = json.dumps(positions)
+    caches["route"][route_key] = result
+    return result
+
+
+def _save_or_backfill_imported(car: Car, row: dict, fuel_km: float, existing_imported: list, caches: dict) -> str:
+    matched_imp = next(
+        (imp for imp in existing_imported if _trips_match(row, imp["start_at"], imp["end_at"], imp["mileage"])),
+        None
+    )
+    if matched_imp is not None:
+        if not matched_imp["positions_json"]:
+            pos_json = _resolve_route_json(row["start_address"], row["end_address"], caches)
+            if pos_json:
+                Database.update_imported_trip_positions(car.vin, matched_imp["start_at"], pos_json)
+                return "reconciled"
+        return "skipped"
+
+    pos_json = _resolve_route_json(row["start_address"], row["end_address"], caches)
+    inserted = Database.save_imported_trip(
+        vin=car.vin,
+        start_at=row["start_at"],
+        end_at=row["end_at"],
+        distance=row["distance"],
+        duration=row["duration"],
+        mileage=row["mileage"],
+        consumption_fuel_km=fuel_km,
+        consumption_fuel=round(fuel_km * row["distance"] / 100.0, 2),
+        start_address=row["start_address"],
+        end_address=row["end_address"],
+        positions_json=pos_json,
+    )
+    if inserted:
+        row["positions_json"] = pos_json
+        existing_imported.append(row)
+        return "imported"
+    return "skipped"
+
+
 def import_peugeot_csv(csv_text: str, car: Car) -> dict:
     """Import missing trips from a MyPeugeot CSV export and reconcile fuel data on existing trips."""
     rows = parse_peugeot_csv(csv_text)
     live_trips = Trips.get_trips(Cars([car]), include_imported=False).get(car.vin, [])
-    existing_imported = Database.get_imported_trips(car.vin)
+    existing_imported = list(Database.get_imported_trips(car.vin))
     existing_reconciliations = Database.get_fuel_reconciliations(car.vin)
-
+    caches: Dict[str, dict] = {"geo": {}, "route": {}}
     stats = {"total_rows": len(rows), "imported": 0, "reconciled": 0, "skipped": 0, "ignored": 0}
     errors: List[str] = []
     imported_samples: List[dict] = []
@@ -225,35 +337,14 @@ def import_peugeot_csv(csv_text: str, car: Car) -> dict:
             None
         )
         if matched_live is not None:
-            if _reconcile_live_trip(car, matched_live, fuel_km, existing_reconciliations):
-                stats["reconciled"] += 1
-            else:
-                stats["skipped"] += 1
-            continue
-
-        if any(_trips_match(row, imp["start_at"], imp["end_at"], imp["mileage"]) for imp in existing_imported):
-            stats["skipped"] += 1
-            continue
-
-        inserted = Database.save_imported_trip(
-            vin=car.vin,
-            start_at=row["start_at"],
-            end_at=row["end_at"],
-            distance=row["distance"],
-            duration=row["duration"],
-            mileage=row["mileage"],
-            consumption_fuel_km=fuel_km,
-            consumption_fuel=round(fuel_km * row["distance"] / 100.0, 2),
-            start_address=row["start_address"],
-            end_address=row["end_address"],
-        )
-        if inserted:
-            stats["imported"] += 1
-            existing_imported.append(row)
-            if len(imported_samples) < 10:
-                imported_samples.append(_build_sample(row, fuel_km))
+            reconciled = _reconcile_live_trip(car, matched_live, fuel_km, existing_reconciliations)
+            outcome = "reconciled" if reconciled else "skipped"
         else:
-            stats["skipped"] += 1
+            outcome = _save_or_backfill_imported(car, row, fuel_km, existing_imported, caches)
+
+        stats[outcome] += 1
+        if outcome == "imported" and len(imported_samples) < 10:
+            imported_samples.append(_build_sample(row, fuel_km))
 
     stats["errors"] = errors[:10]
     stats["imported_samples"] = imported_samples

@@ -133,7 +133,12 @@ class Database:
                         consumption_fuel REAL,
                         start_address TEXT,
                         end_address TEXT,
+                        positions_json TEXT,
                         PRIMARY KEY (VIN, start_at));""")
+        try:
+            conn.execute("ALTER TABLE imported_trips ADD positions_json TEXT;")
+        except sqlite3.OperationalError:
+            pass
         conn.execute("""CREATE TABLE IF NOT EXISTS trip_fuel_reconciliation (
                         VIN TEXT,
                         start_at DATETIME,
@@ -454,19 +459,32 @@ class Database:
     @staticmethod
     def save_imported_trip(vin: str, start_at: datetime, end_at: datetime, distance: float,
                            duration: float, mileage: float, consumption_fuel_km: float,
-                           consumption_fuel: float, start_address: str = "", end_address: str = "") -> bool:
+                           consumption_fuel: float, start_address: str = "", end_address: str = "",
+                           positions_json: str = None) -> bool:
         conn = Database.get_db()
         try:
             cur = conn.execute(
                 """INSERT OR IGNORE INTO imported_trips
                    (start_at, end_at, VIN, distance, duration, mileage,
-                    consumption_fuel_km, consumption_fuel, start_address, end_address)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    consumption_fuel_km, consumption_fuel, start_address, end_address, positions_json)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (start_at, end_at, vin, distance, duration, mileage,
-                 consumption_fuel_km, consumption_fuel, start_address, end_address)
+                 consumption_fuel_km, consumption_fuel, start_address, end_address, positions_json)
             )
             conn.commit()
             return cur.rowcount > 0
+        finally:
+            conn.close()
+
+    @staticmethod
+    def update_imported_trip_positions(vin: str, start_at: datetime, positions_json: str):
+        conn = Database.get_db()
+        try:
+            conn.execute(
+                "UPDATE imported_trips SET positions_json=? WHERE VIN=? AND start_at=?",
+                (positions_json, vin, start_at)
+            )
+            conn.commit()
         finally:
             conn.close()
 
