@@ -566,7 +566,7 @@ def serve_layout():
                             ]),
                     dbc.Tab(label="Map", tab_id="map", children=[maps]),
                     dbc.Tab(label="Control", tab_id="control", children=html.Iframe(
-                        src=dash_app.config.requests_pathname_prefix + "control?header=false",
+                        src="control?header=false",
                         style={"position": "relative",
                                "height": "78vh",
                                "width": "100%",

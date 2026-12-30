@@ -1,7 +1,12 @@
+from copy import deepcopy
+from functools import lru_cache
 import logging
 
+import requests
 from flask import jsonify, request, Response as FlaskResponse
 from pydantic import BaseModel
+
+from psa_car_controller import __version__
 
 from psa_car_controller.common.utils import RateLimitException
 from psa_car_controller.psacc.application.car_controller import PSACarController
@@ -52,6 +57,32 @@ def get_vehicle_info(vin):
     return response
 
 
+@lru_cache(maxsize=1024)
+def _fetch_osm_tile(z: int, x: int, y: int):
+    url = f"https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    headers = {
+        "User-Agent": f"psa_car_controller/{__version__} (+https://github.com/valentinbaud/psa_car_controller)"
+    }
+    resp = requests.get(url, headers=headers, timeout=10)
+    resp.raise_for_status()
+    return resp.content
+
+
+@app.route("/osm_tiles/<int:z>/<int:x>/<int:y>.png")
+def get_osm_tile(z, x, y):
+    try:
+        tile_bytes = _fetch_osm_tile(z, x, y)
+        return FlaskResponse(
+            tile_bytes,
+            status=200,
+            mimetype="image/png",
+            headers={"Cache-Control": "public, max-age=604800"}
+        )
+    except requests.RequestException as exc:
+        logger.warning("Failed to fetch OSM tile %s/%s/%s: %s", z, x, y, exc)
+        return FlaskResponse(status=502)
+
+
 @app.route("/style.json")
 def get_style():
     global STYLE_CACHE
@@ -59,9 +90,12 @@ def get_style():
         with open(app.root_path + "/assets/style.json", "r", encoding="utf-8") as f:
             res = json.loads(f.read())
             STYLE_CACHE = res
+    style = deepcopy(STYLE_CACHE)
     url_root = request.url_root
-    STYLE_CACHE["sprite"] = url_root + "assets/sprites/osm-liberty"
-    return jsonify(STYLE_CACHE)
+    style["sprite"] = url_root + "assets/sprites/osm-liberty"
+    if "sources" in style and "osm" in style["sources"]:
+        style["sources"]["osm"]["tiles"] = [url_root + "osm_tiles/{z}/{x}/{y}.png"]
+    return jsonify(style)
 
 
 @app.route('/charge_now/<string:vin>/<int:charge>')

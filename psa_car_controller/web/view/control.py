@@ -46,7 +46,7 @@ def get_control_tabs(config):
                                                     value=convert_value_to_str(elec_energy.autonomy)))
                 cards["Battery SOC"] = {
                     "text": elec_rows,
-                    "src": dash_app.get_asset_url("images/battery-charge.svg")
+                    "src": "assets/images/battery-charge.svg"
                 }
             if car.has_fuel():
                 fuel_energy = car.status.get_energy('Fuel')
@@ -56,18 +56,18 @@ def get_control_tabs(config):
                                                     value=convert_value_to_str(fuel_energy.autonomy)))
                 cards["Fuel Level"] = {
                     "text": fuel_rows,
-                    "src": dash_app.get_asset_url("images/fuel.svg")
+                    "src": "assets/images/fuel.svg"
                 }
             soh = Database.get_last_soh_by_vin(car.vin)
             if soh:
                 cards["Battery SOH"] = {"text": [card_value_div("battery_soh_value", "%",
                                                                 value=convert_value_to_str(
                                                                     soh))],
-                                        "src": dash_app.get_asset_url("images/battery-soh.svg")}
+                                        "src": "assets/images/battery-soh.svg"}
             cards["Mileage"] = {"text": [card_value_div("mileage_value", "km",
                                                         value=convert_value_to_str(
                                                             car.status.timed_odometer.mileage))],
-                                "src": dash_app.get_asset_url("images/mileage.svg")}
+                                "src": "assets/images/mileage.svg"}
             el.append(dbc.Container(dbc.Row(children=create_card(cards)), fluid=True, className="px-0"))
             if config.remote_control:
                 try:
@@ -77,7 +77,7 @@ def get_control_tabs(config):
                     refresh_date = car.status.get_energy('Electric').updated_at.astimezone().strftime("%X %x")
                     buttons_row.extend([Button(REFRESH_SWITCH, car.vin,
                                                html.Div([
-                                                   html.Img(src=dash_app.get_asset_url("images/sync.svg"),
+                                                   html.Img(src="assets/images/sync.svg",
                                                             width="32px", className="me-2"),
                                                    html.Span(refresh_date, style={"fontSize": "0.85rem"})
                                                ], className="d-flex align-items-center justify-content-center"),

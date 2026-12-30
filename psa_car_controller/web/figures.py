@@ -70,34 +70,34 @@ def get_summary_cards(car: Car = None):
         cards["Average electric"] = {
             "text": [card_value_div(AVG_CONSUM_KW, "kWh/100km"),
                      card_value_div(AVG_CONSUM_PRICE, f"{CURRENCY}/100km")],
-            "src": dash_app.get_asset_url("images/consumption.svg")
+            "src": "assets/images/consumption.svg"
         }
     if car is not None and car.has_fuel():
         cards["Fuel consumption"] = {
             "text": [card_value_div(AVG_FUEL_CONSUM_KM, "L/100km"),
                      card_value_div(FUEL_CONSUM_L, "L")],
-            "src": dash_app.get_asset_url("images/fuel.svg")
+            "src": "assets/images/fuel.svg"
         }
     if car is not None and car.is_hybrid():
         cards["Electric driving"] = {
             "text": [card_value_div(EV_RATIO, "% EV"),
                      card_value_div(TOTAL_DISTANCE, "km")],
-            "src": dash_app.get_asset_url("images/ev-mode.svg")
+            "src": "assets/images/ev-mode.svg"
         }
     if car is None or car.has_battery():
         cards["Electricity used"] = {
             "text": [card_value_div(ELEC_CONSUM_KW, "kWh"),
                      card_value_div(ELEC_CONSUM_PRICE, CURRENCY)],
-            "src": dash_app.get_asset_url("images/electricity bill.svg")
+            "src": "assets/images/electricity bill.svg"
         }
         cards["Average charge speed"] = {
             "text": [card_value_div(AVG_CHARGE_SPEED, "kW")],
-            "src": dash_app.get_asset_url("images/battery-charge-line.svg")
+            "src": "assets/images/battery-charge-line.svg"
         }
         cards["Average emission"] = {
             "text": [card_value_div(AVG_EMISSION_KM, "g/km"),
                      card_value_div(AVG_EMISSION_KW, "g/kWh")],
-            "src": dash_app.get_asset_url("images/pollution.svg")
+            "src": "assets/images/pollution.svg"
         }
     return cards
 
@@ -111,6 +111,7 @@ def get_figures(car: Car):
     trips_map = go.Figure(go.Scattermap(
         mode="lines",
         lat=lats, lon=lons,
+        line={"color": MD_PRIMARY, "width": 3},
         hovertext=names,
         showlegend=False))
     trips_map.update_layout(map={"style": "style.json", "zoom": 12,
@@ -118,7 +119,7 @@ def get_figures(car: Car):
                             margin={"t": 0, "b": 0, "l": 0, "r": 0})
     trips_map.add_trace(go.Scattermap(
         mode="markers",
-        marker={"symbol": "marker", "size": 20},
+        marker={"size": 14, "color": MD_PRIMARY},
         lon=[lons[0]], lat=[lats[0]],
         showlegend=False, name="Last Position"))
     # table
