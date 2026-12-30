@@ -1,6 +1,6 @@
 name: "Peugeot"
 description: "Custom fork of PSA Car Controller"
-version: "2026.12.30.7"
+version: "2026.12.30.8"
 slug: "psacc_custom"
 image: "ghcr.io/valentinbaud/psa_car_controller"
 arch:
