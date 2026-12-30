@@ -31,7 +31,7 @@ jobs:
           if [ -n "${{ github.event.inputs.version }}" ]; then
             VERSION="${{ github.event.inputs.version }}"
           else
-            VERSION="$(date +'%Y.%m.%d').${{ github.run_number }}"
+            VERSION="$(date +'%Y.%-m.%-d').${{ github.run_number }}"
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "Building version: ${VERSION}"
@@ -42,8 +42,12 @@ jobs:
           python-version: "3.11"
 
       - name: Build Python wheel
+        id: wheel
         run: |
           pip install --upgrade pip poetry
+          poetry version "${{ steps.version.outputs.version }}"
+          WHEEL_VERSION="$(poetry version -s)"
+          echo "wheel_version=${WHEEL_VERSION}" >> "$GITHUB_OUTPUT"
           poetry build
           ls -la dist/
 
@@ -63,6 +67,8 @@ jobs:
           context: .
           push: true
           platforms: linux/amd64
+          build-args: |
+            PSACC_VERSION=${{ steps.wheel.outputs.wheel_version }}
           tags: |
             ghcr.io/valentinbaud/psa_car_controller:${{ steps.version.outputs.version }}
             ghcr.io/valentinbaud/psa_car_controller:latest
@@ -72,6 +78,7 @@ jobs:
       - name: Bump Home Assistant add-on version
         run: |
           VERSION="${{ steps.version.outputs.version }}"
+          git checkout -- pyproject.toml
           sed -i "s/^version: .*/version: \"${VERSION}\"/" ha_addon/config.yaml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
