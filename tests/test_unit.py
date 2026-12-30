@@ -283,6 +283,7 @@ class TestUnit(unittest.TestCase):
                                    'altitude_diff': 0,
                                    'id': 1,
                                    'consumption': 1.32,
+                                   'consumption_fuel': 0.86,
                                    'consumption_fuel_km': 4.53}])
 
     def test_none_mileage(self):
@@ -311,6 +312,7 @@ class TestUnit(unittest.TestCase):
                                    'altitude_diff': 0,
                                    'id': 1,
                                    'consumption': 1.32,
+                                   'consumption_fuel': 0.86,
                                    'consumption_fuel_km': 4.53}])
 
     def test_elec_consumption_none_level(self):
