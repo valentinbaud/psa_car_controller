@@ -12,7 +12,6 @@ from psa_car_controller.psacc.application.charging import Charging
 from psa_car_controller.psacc.model.car import Car
 from psa_car_controller.psacc.repository.trips import Trip
 from psa_car_controller.psacc.repository.db import Database
-from psa_car_controller.web.app import dash_app
 
 # pylint: disable=invalid-name
 from psa_car_controller.web.tools.utils import card_value_div, dash_date_to_datetime

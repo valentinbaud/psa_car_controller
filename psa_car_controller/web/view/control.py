@@ -6,7 +6,6 @@ from dash import html
 
 from psa_car_controller.psacc.application.psa_client import PSAClient
 from psa_car_controller.psacc.repository.db import Database
-from psa_car_controller.web.app import dash_app
 from psa_car_controller.web.tools.Button import Button
 from psa_car_controller.web.tools.Switch import Switch
 from psa_car_controller.web.tools.utils import card_value_div, create_card
@@ -26,49 +25,48 @@ def convert_value_to_str(value):
         return "-"
 
 
+def _build_car_cards(car):
+    cards = OrderedDict()
+    if car.has_battery():
+        elec_energy = car.status.get_energy('Electric')
+        elec_rows = [card_value_div("battery_value", "%", value=convert_value_to_str(elec_energy.level))]
+        if getattr(elec_energy, "autonomy", None) is not None:
+            elec_rows.append(card_value_div("battery_autonomy_value", "km",
+                                            value=convert_value_to_str(elec_energy.autonomy)))
+        cards["Battery SOC"] = {
+            "text": elec_rows,
+            "src": "assets/images/battery-charge.svg"
+        }
+    if car.has_fuel():
+        fuel_energy = car.status.get_energy('Fuel')
+        fuel_rows = [card_value_div("fuel_value", "%", value=convert_value_to_str(fuel_energy.level))]
+        if getattr(fuel_energy, "autonomy", None) is not None:
+            fuel_rows.append(card_value_div("fuel_autonomy_value", "km",
+                                            value=convert_value_to_str(fuel_energy.autonomy)))
+        cards["Fuel Level"] = {
+            "text": fuel_rows,
+            "src": "assets/images/fuel.svg"
+        }
+    soh = Database.get_last_soh_by_vin(car.vin)
+    if soh:
+        cards["Battery SOH"] = {"text": [card_value_div("battery_soh_value", "%",
+                                                        value=convert_value_to_str(soh))],
+                                "src": "assets/images/battery-soh.svg"}
+    cards["Mileage"] = {"text": [card_value_div("mileage_value", "km",
+                                                value=convert_value_to_str(car.status.timed_odometer.mileage))],
+                        "src": "assets/images/mileage.svg"}
+    return cards
+
+
 def get_control_tabs(config):
     tabs = []
     for car in config.myp.vehicles_list:
-        if car.label is None:
-            label = car.vin
-        else:
-            label = car.label
+        label = car.vin if car.label is None else car.label
         myp: PSAClient = config.myp
         el = []
         buttons_row = []
         if car.status is not None:
-            cards = OrderedDict()
-            if car.has_battery():
-                elec_energy = car.status.get_energy('Electric')
-                elec_rows = [card_value_div("battery_value", "%", value=convert_value_to_str(elec_energy.level))]
-                if getattr(elec_energy, "autonomy", None) is not None:
-                    elec_rows.append(card_value_div("battery_autonomy_value", "km",
-                                                    value=convert_value_to_str(elec_energy.autonomy)))
-                cards["Battery SOC"] = {
-                    "text": elec_rows,
-                    "src": "assets/images/battery-charge.svg"
-                }
-            if car.has_fuel():
-                fuel_energy = car.status.get_energy('Fuel')
-                fuel_rows = [card_value_div("fuel_value", "%", value=convert_value_to_str(fuel_energy.level))]
-                if getattr(fuel_energy, "autonomy", None) is not None:
-                    fuel_rows.append(card_value_div("fuel_autonomy_value", "km",
-                                                    value=convert_value_to_str(fuel_energy.autonomy)))
-                cards["Fuel Level"] = {
-                    "text": fuel_rows,
-                    "src": "assets/images/fuel.svg"
-                }
-            soh = Database.get_last_soh_by_vin(car.vin)
-            if soh:
-                cards["Battery SOH"] = {"text": [card_value_div("battery_soh_value", "%",
-                                                                value=convert_value_to_str(
-                                                                    soh))],
-                                        "src": "assets/images/battery-soh.svg"}
-            cards["Mileage"] = {"text": [card_value_div("mileage_value", "km",
-                                                        value=convert_value_to_str(
-                                                            car.status.timed_odometer.mileage))],
-                                "src": "assets/images/mileage.svg"}
-            el.append(dbc.Container(dbc.Row(children=create_card(cards)), fluid=True, className="px-0"))
+            el.append(dbc.Container(dbc.Row(children=create_card(_build_car_cards(car))), fluid=True, className="px-0"))
             if config.remote_control:
                 try:
                     preconditionning_state = car.status.preconditionning.air_conditioning.status != "Disabled"
