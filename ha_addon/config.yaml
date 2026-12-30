@@ -1,4 +1,4 @@
-name: "PSA Car Controller (Custom)"
+name: "Peugeot"
 description: "Custom fork of PSA Car Controller"
 version: "2026.12.30.7"
 slug: "psacc_custom"
@@ -7,6 +7,7 @@ arch:
   - amd64
 ingress: true
 ingress_port: 5000
+panel_title: "Peugeot"
 panel_icon: "mdi:car-electric"
 ports:
   5000/tcp: null
