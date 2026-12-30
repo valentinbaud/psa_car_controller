@@ -1,6 +1,6 @@
 name: "PSA Car Controller (Custom)"
 description: "Custom fork of PSA Car Controller"
-version: "0.0.1"
+version: "2026.12.30.2"
 slug: "psacc_custom"
 image: "ghcr.io/valentinbaud/psa_car_controller"
 arch:
