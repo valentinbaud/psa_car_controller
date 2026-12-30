@@ -4,10 +4,18 @@ on:
   push:
     branches:
       - master
+    paths-ignore:
+      - "ha_addon/config.yaml"
+      - "repository.yaml"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional version tag (defaults to YYYY.MM.DD.<run_number>)"
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 jobs:
@@ -16,6 +24,17 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Compute version
+        id: version
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            VERSION="${{ github.event.inputs.version }}"
+          else
+            VERSION="$(date +'%Y.%m.%d').${{ github.run_number }}"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Building version: ${VERSION}"
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -45,7 +64,19 @@ jobs:
           push: true
           platforms: linux/amd64
           tags: |
+            ghcr.io/valentinbaud/psa_car_controller:${{ steps.version.outputs.version }}
             ghcr.io/valentinbaud/psa_car_controller:latest
-            ghcr.io/valentinbaud/psa_car_controller:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Bump Home Assistant add-on version
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          sed -i "s/^version: .*/version: \"${VERSION}\"/" ha_addon/config.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ha_addon/config.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(ha-addon): bump version to ${VERSION} [skip ci]"
+            git push
+          fi
